@@ -21,6 +21,11 @@ SAMPLE_DIR = ROOT / "data" / "sample"
 
 MAP_SIZE = 32
 
+# Number of labelled "none" wafers in the full WM-811K file (printed by
+# scripts/prepare_data.py). We keep only a sample of them, so this is used to
+# re-weight the sample back to fab-wide estimates.
+LABELLED_NONE_TOTAL = 147_431
+
 # The 9 classes used in WM-811K
 FAILURE_TYPES = [
     "none",
@@ -41,6 +46,21 @@ def wafer_yield(wafer_map: np.ndarray) -> float:
     bad = np.count_nonzero(wafer_map == 2)
     total = good + bad
     return 100.0 * good / total if total else 0.0
+
+
+def sample_weights(meta: pd.DataFrame, source: str) -> np.ndarray:
+    """How many real wafers each row stands for.
+
+    prepare_data.py keeps every defect wafer but only a sample of "none" wafers,
+    so each kept "none" wafer represents about LABELLED_NONE_TOTAL / kept wafers.
+    Synthetic data is not sampled, so every row counts once.
+    """
+    is_none = (meta["failure_type"] == "none").to_numpy()
+    weights = np.ones(len(meta))
+    kept_none = is_none.sum()
+    if source == "WM-811K" and kept_none:
+        weights[is_none] = LABELLED_NONE_TOTAL / kept_none
+    return weights
 
 
 def resize_map(wafer_map: np.ndarray, size: int = MAP_SIZE) -> np.ndarray:
