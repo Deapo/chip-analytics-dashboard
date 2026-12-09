@@ -33,6 +33,23 @@ def get_model():
     return train_and_evaluate(meta, maps)
 
 
+@st.cache_data
+def get_features():
+    """The 78 features of every wafer, computed once."""
+    from src.model import extract_features
+
+    _, maps, _ = get_data()
+    return extract_features(maps)
+
+
+@st.cache_resource
+def get_similarity_index():
+    """Nearest-neighbour index over all wafers, built once."""
+    from src.diagnosis import build_index
+
+    return build_index(get_features())
+
+
 # ---------- Layout pieces ----------
 
 def page_header(title: str, subtitle: str, source: str) -> None:

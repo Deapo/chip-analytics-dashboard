@@ -75,7 +75,7 @@ with st.container(border=True):
 
 # ---------- Where to go next ----------
 st.markdown("#### Explore")
-a, b, c = st.columns(3)
+a, b, c, d = st.columns(4)
 with a, st.container(border=True):
     st.page_link("pages/1_Wafer_Yield.py", label="Wafer Yield", icon="📈")
     st.caption("Filter by pattern and lot, follow yield over production, "
@@ -84,5 +84,9 @@ with b, st.container(border=True):
     st.page_link("pages/2_AI_Classifier.py", label="AI Classifier", icon="🤖")
     st.caption("A Random Forest that recognises the 9 patterns, with its test results.")
 with c, st.container(border=True):
+    st.page_link("pages/3_Wafer_Diagnosis.py", label="Wafer Diagnosis", icon="🩺")
+    st.caption("Diagnose one wafer: likely pattern, where to look first, "
+               "and similar wafers from history.")
+with d, st.container(border=True):
     st.markdown("🧩 **ASIC Report**")
     st.caption("Synthesis results of my Verilog designs. Coming next.")
