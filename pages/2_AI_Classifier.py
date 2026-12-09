@@ -12,19 +12,6 @@ page_header("AI Defect Classifier",
             "Can a model recognise the defect pattern of a wafer on its own?",
             source)
 
-with st.expander("How the model works"):
-    st.markdown(
-        "Each wafer is summarised by **78 numbers** that describe where its defects are:\n\n"
-        "- **64** defect densities on an 8x8 grid: *which area?* (Loc, Scratch)\n"
-        "- **5** densities in rings from centre to edge: *how far from the centre?* "
-        "(Center, Donut, Edge-Ring)\n"
-        "- **8** densities in angular slices, sorted: *pushed to one side?* (Edge-Loc vs Edge-Ring)\n"
-        "- **1** overall defect ratio: *how much?* (none, Random, Near-full)\n\n"
-        "A **Random Forest** (150 decision trees that vote) learns from the training wafers "
-        "and is scored on test wafers it has never seen. Rare patterns are given more weight "
-        "while learning (`class_weight='balanced'`)."
-    )
-
 with st.spinner("Training the model (only the first time)..."):
     result = get_model()
 
