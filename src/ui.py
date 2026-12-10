@@ -1,5 +1,3 @@
-"""Shared helpers for every dashboard page: cached data, layout pieces, charts."""
-
 from pathlib import Path
 
 import numpy as np
@@ -12,17 +10,14 @@ from src.wafer_data import load_dataset
 
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.svg"
 
-# One accent colour for single-series charts; sequential blues for magnitudes
 ACCENT = "#257de0"
 ACCENT_LIGHT = "rgba(37, 125, 224, 0.18)"
 INK = "#1f2937"
 GRID = "#e8ecf2"
-# Wafer map colours: outside / good die / defective die
+# outside / good die / defective die
 WAFER_COLORS = [[0.0, "#ffffff"], [0.33, "#ffffff"], [0.34, "#d6e4f5"],
                 [0.66, "#d6e4f5"], [0.67, "#c0392b"], [1.0, "#c0392b"]]
 
-
-# ---------- Data (cached: loaded or trained once, reused by every page) ----------
 
 @st.cache_data
 def get_data():
@@ -31,7 +26,6 @@ def get_data():
 
 @st.cache_data
 def get_features():
-    """The 83 features of every wafer: loaded from disk if saved, else computed once."""
     from src.model import extract_features, load_features
 
     _, maps, _ = get_data()
@@ -41,7 +35,6 @@ def get_features():
 
 @st.cache_resource
 def get_model():
-    """The trained model: loaded from disk if saved, else trained once."""
     from src.model import load_model, train_and_evaluate
 
     meta, maps, _ = get_data()
@@ -51,17 +44,13 @@ def get_model():
 
 @st.cache_resource
 def get_similarity_index():
-    """Nearest-neighbour index over all wafers, built once."""
     from src.diagnosis import build_index
 
     return build_index(get_features())
 
 
-# ---------- Layout pieces ----------
-
 CSS = """
 <style>
-/* Page background is light grey; cards are white so they stand out */
 [class*="st-key-card-"] {
     background: #ffffff;
     border-radius: 12px !important;
@@ -74,7 +63,6 @@ CSS = """
     box-shadow: 0 10px 24px rgba(15, 39, 71, 0.10);
 }
 
-/* Key-number cards: white, accent bar on the left, lift on hover */
 [data-testid="stMetric"] {
     background: #ffffff;
     border-left: 4px solid #257de0 !important;
@@ -89,7 +77,6 @@ CSS = """
 }
 [data-testid="stMetricValue"] { color: #0f2747; }
 
-/* Header banner at the top of every page */
 .hero {
     position: relative; overflow: hidden;
     background: linear-gradient(120deg, #0f2747 0%, #1d4f91 55%, #257de0 100%);
@@ -105,7 +92,6 @@ CSS = """
 }
 .hero svg { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); opacity: 0.9; }
 
-/* Chart titles: a question with a small accent bar */
 .sec-title {
     font-size: 1.15rem; font-weight: 600; color: #0f2747;
     border-left: 4px solid #257de0; padding-left: 10px; margin: 4px 0 2px 0;
@@ -125,7 +111,6 @@ CSS = """
 
 
 def _wafer_svg(size: int = 150) -> str:
-    """Small decorative wafer for the header: a circle of dies, a few of them red."""
     n, cell = 13, size / 13
     c = (n - 1) / 2
     bad = {(2, 6), (3, 9), (5, 3), (6, 10), (8, 8), (9, 4), (10, 7), (7, 1)}
@@ -146,7 +131,6 @@ _cards = {"n": 0}
 
 
 def page_header(title: str, subtitle: str, source: str) -> None:
-    """Same header on every page: styles, logo, banner with title, purpose and data source."""
     _cards["n"] = 0
     st.markdown(CSS, unsafe_allow_html=True)
     st.logo(str(LOGO), size="large")
@@ -160,22 +144,17 @@ def page_header(title: str, subtitle: str, source: str) -> None:
 
 
 def card():
-    """A white card that lifts on hover. Each card gets a stable key so CSS can style it."""
     _cards["n"] += 1
     return st.container(border=True, key=f"card-{_cards['n']}")
 
 
 def section(question: str, caption: str | None = None) -> None:
-    """Each chart answers one question; the question is its title."""
     st.markdown(f"<div class='sec-title'>{question}</div>", unsafe_allow_html=True)
     if caption:
         st.markdown(f"<div class='sec-cap'>{caption}</div>", unsafe_allow_html=True)
 
 
-# ---------- Charts ----------
-
 def style(fig: go.Figure, height: int = 340) -> go.Figure:
-    """Quiet axes and grid so the data stands out; transparent so it sits in a card."""
     fig.update_layout(
         height=height,
         margin=dict(l=8, r=8, t=8, b=8),
@@ -206,7 +185,6 @@ def wafer_figure(wafer_map: np.ndarray, title: str = "", size: int = 220) -> go.
 
 
 def wafer_gallery(wafer_maps: list, titles: list, height: int = 190) -> go.Figure:
-    """Several wafers side by side in ONE figure, so every wafer keeps its round shape."""
     n = len(wafer_maps)
     fig = make_subplots(rows=1, cols=n, subplot_titles=titles, horizontal_spacing=0.015)
     for k, wafer in enumerate(wafer_maps, start=1):
@@ -222,7 +200,6 @@ def wafer_gallery(wafer_maps: list, titles: list, height: int = 190) -> go.Figur
 
 
 def defect_heatmap(maps: np.ndarray, height: int = 380) -> go.Figure:
-    """Share of wafers with a defective die at each position."""
     on_wafer = (maps > 0).mean(axis=0) > 0.5
     density = np.where(on_wafer, (maps == 2).mean(axis=0) * 100, np.nan)
     fig = go.Figure(go.Heatmap(
@@ -235,8 +212,6 @@ def defect_heatmap(maps: np.ndarray, height: int = 380) -> go.Figure:
 
 
 def representative_index(meta: pd.DataFrame, maps: np.ndarray, pattern: str) -> int | None:
-    """Pick the wafer of a pattern with a typical (median) defect ratio,
-    so the example is neither the mildest nor the most extreme case."""
     idx = np.flatnonzero((meta["failure_type"] == pattern).to_numpy())
     if len(idx) == 0:
         return None

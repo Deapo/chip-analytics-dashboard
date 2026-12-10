@@ -1,12 +1,3 @@
-"""Generate a small synthetic wafer dataset.
-
-Why: the real WM-811K file is large and needs a Kaggle account. This script
-creates fake wafers with the same 9 defect patterns so the dashboard can be
-built and tested right away. The dashboard always labels this data as synthetic.
-
-Run:  python scripts/make_sample_data.py
-"""
-
 import sys
 from pathlib import Path
 
@@ -18,7 +9,6 @@ from src.wafer_data import MAP_SIZE, SAMPLE_DIR, save_dataset, wafer_yield  # no
 
 rng = np.random.default_rng(42)
 
-# Share of each pattern (roughly skewed like real fabs: most wafers are fine)
 PATTERN_SHARE = {
     "none": 0.70,
     "Edge-Ring": 0.08,
@@ -34,7 +24,6 @@ PATTERN_SHARE = {
 N_LOTS = 120
 WAFERS_PER_LOT = 25
 
-# Coordinates of every die, relative to the wafer centre (radius 1 = edge)
 yy, xx = np.mgrid[0:MAP_SIZE, 0:MAP_SIZE]
 cx = cy = (MAP_SIZE - 1) / 2
 rx = (xx - cx) / (MAP_SIZE / 2)
@@ -45,8 +34,7 @@ on_wafer = radius <= 1.0
 
 
 def make_wafer(pattern: str, base_defect_rate: float) -> np.ndarray:
-    """Return one wafer map (0 outside, 1 good, 2 defect)."""
-    defect = rng.random((MAP_SIZE, MAP_SIZE)) < base_defect_rate  # background noise
+    defect = rng.random((MAP_SIZE, MAP_SIZE)) < base_defect_rate
 
     if pattern == "Center":
         defect |= (radius < rng.uniform(0.25, 0.4)) & (rng.random(radius.shape) < 0.8)
@@ -86,7 +74,6 @@ def main() -> None:
 
     rows, maps = [], []
     for lot in range(1, N_LOTS + 1):
-        # Some lots are a bit worse than others, so the trend chart has a shape
         lot_noise = rng.uniform(0.01, 0.05)
         for w in range(1, WAFERS_PER_LOT + 1):
             pattern = rng.choice(patterns, p=probs)
