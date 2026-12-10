@@ -72,7 +72,7 @@ def to_model_input(grid: np.ndarray) -> np.ndarray:
 
 
 def build_index(features: np.ndarray) -> NearestNeighbors:
-    """An index over the 78 features of every wafer, for fast 'most similar' lookups."""
+    """An index over the 83 features of every wafer, for fast 'most similar' lookups."""
     return NearestNeighbors(n_neighbors=11).fit(features)
 
 

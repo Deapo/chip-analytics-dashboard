@@ -1,5 +1,27 @@
+"""A simple, explainable defect-pattern classifier.
+
+Instead of feeding raw pixels to a deep network, we turn each wafer map into
+a short list of numbers (features).
+
+WHERE the defects are (78 numbers):
+  - defect density in 8x8 blocks          (64 numbers: a coarse picture)
+  - defect density in 5 rings, centre->edge  (5 numbers: Center vs Donut vs Edge-Ring)
+  - defect density in 8 angular sectors     (8 numbers: Edge-Loc, Scratch direction)
+  - overall defect ratio                    (1 number: Random, Near-full)
+
+WHAT SHAPE the defects form (5 numbers), added because the 78 numbers above
+cannot tell a thin scratch from a few scattered defects:
+  - size of the largest connected cluster of defects
+  - how elongated that cluster is (0 = round blob, 1 = straight line)
+  - number of separate clusters
+  - share of defects lying on one straight line (two versions)
+
+A Random Forest then learns which combinations mean which pattern.
+"""
+
 import numpy as np
 import pandas as pd
+from scipy import ndimage
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 
@@ -13,6 +35,40 @@ def _geometry(size: int):
     c = (size - 1) / 2
     rx, ry = (xx - c) / (size / 2), (yy - c) / (size / 2)
     return np.sqrt(rx**2 + ry**2), np.arctan2(ry, rx)
+
+
+LINE_ANGLES = np.deg2rad(np.arange(0, 180, 10))  # directions tested for straight lines
+NEIGHBOURS = np.ones((3, 3))                       # diagonal neighbours count as touching
+
+
+def shape_features(wafer: np.ndarray) -> list[float]:
+    """5 numbers describing the shape the defects form on one wafer."""
+    defect = wafer == 2
+    n_defects = defect.sum()
+    n_dies = max(np.count_nonzero(wafer), 1)
+    if n_defects == 0:
+        return [0.0, 0.0, 0.0, 0.0, 0.0]
+
+    # 1) Group touching defective dies into clusters, look at the biggest one
+    labels, n_clusters = ndimage.label(defect, structure=NEIGHBOURS)
+    sizes = np.bincount(labels.ravel())[1:]
+    ys, xs = np.nonzero(labels == np.argmax(sizes) + 1)
+    if len(ys) >= 3:
+        # Spread of the cluster along its two main directions: a line has one big, one tiny
+        small, big = np.linalg.eigvalsh(np.cov(np.vstack([xs, ys])))
+        elongation = 1 - np.sqrt(max(small, 1e-9) / max(big, 1e-9))
+    else:
+        elongation = 0.0
+
+    # 2) Line score: try 18 directions, count defects that fall on the same 1-die-wide line
+    ys, xs = np.nonzero(defect)
+    on_best_line = 0
+    for angle in LINE_ANGLES:
+        position = xs * np.cos(angle) + ys * np.sin(angle)
+        on_best_line = max(on_best_line, np.bincount(np.round(position - position.min()).astype(int)).max())
+
+    return [sizes.max() / n_dies, elongation, n_clusters / n_dies,
+            on_best_line / n_defects, on_best_line / n_dies]
 
 
 def extract_features(maps: np.ndarray) -> np.ndarray:
@@ -46,7 +102,10 @@ def extract_features(maps: np.ndarray) -> np.ndarray:
     # 4) overall defect ratio
     overall = density(np.ones((size, size), dtype=bool))
 
-    return np.column_stack([blocks, np.stack(rings, axis=1), sectors, overall])
+    # 5) shape of the defects
+    shapes = np.array([shape_features(m) for m in maps])
+
+    return np.column_stack([blocks, np.stack(rings, axis=1), sectors, overall, shapes])
 
 
 def train_and_evaluate(meta: pd.DataFrame, maps: np.ndarray, seed: int = 42) -> dict:
