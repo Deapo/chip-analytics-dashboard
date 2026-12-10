@@ -29,21 +29,24 @@ def get_data():
     return load_dataset()
 
 
-@st.cache_resource
-def get_model():
-    from src.model import train_and_evaluate  # imported here so pages without AI still work
-
-    meta, maps, _ = get_data()
-    return train_and_evaluate(meta, maps)
-
-
 @st.cache_data
 def get_features():
-    """The 83 features of every wafer, computed once."""
-    from src.model import extract_features
+    """The 83 features of every wafer: loaded from disk if saved, else computed once."""
+    from src.model import extract_features, load_features
 
     _, maps, _ = get_data()
-    return extract_features(maps)
+    saved = load_features(len(maps))
+    return saved if saved is not None else extract_features(maps)
+
+
+@st.cache_resource
+def get_model():
+    """The trained model: loaded from disk if saved, else trained once."""
+    from src.model import load_model, train_and_evaluate
+
+    meta, maps, _ = get_data()
+    saved = load_model(len(meta))
+    return saved if saved is not None else train_and_evaluate(meta, maps, features=get_features())
 
 
 @st.cache_resource
