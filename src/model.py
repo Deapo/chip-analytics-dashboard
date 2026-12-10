@@ -19,11 +19,20 @@ cannot tell a thin scratch from a few scattered defects:
 A Random Forest then learns which combinations mean which pattern.
 """
 
+from pathlib import Path
+
+import joblib
 import numpy as np
 import pandas as pd
 from scipy import ndimage
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+
+# Saved once by scripts/train_model.py, then just loaded by the app (much faster
+# than computing features and training on every cold start of the web app).
+ROOT = Path(__file__).resolve().parent.parent
+FEATURES_PATH = ROOT / "data" / "processed" / "features.npz"
+MODEL_PATH = ROOT / "models" / "classifier.joblib"
 
 N_RINGS = 5
 N_SECTORS = 8
@@ -108,9 +117,10 @@ def extract_features(maps: np.ndarray) -> np.ndarray:
     return np.column_stack([blocks, np.stack(rings, axis=1), sectors, overall, shapes])
 
 
-def train_and_evaluate(meta: pd.DataFrame, maps: np.ndarray, seed: int = 42) -> dict:
+def train_and_evaluate(meta: pd.DataFrame, maps: np.ndarray, seed: int = 42,
+                       features: np.ndarray | None = None) -> dict:
     """Train on the 'train' split, evaluate on the 'test' split."""
-    X = extract_features(maps)
+    X = extract_features(maps) if features is None else features
     y = meta["failure_type"].to_numpy()
     train = (meta["split"] == "train").to_numpy()
 
@@ -136,3 +146,32 @@ def train_and_evaluate(meta: pd.DataFrame, maps: np.ndarray, seed: int = 42) -> 
         "n_train": int(train.sum()),
         "n_test": int((~train).sum()),
     }
+
+
+# ---------- Saved artifacts ----------
+
+def save_artifacts(features: np.ndarray, result: dict) -> None:
+    """Store the features of every wafer and the trained model with its test results."""
+    FEATURES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(FEATURES_PATH, features=features.astype(np.float32))
+    joblib.dump(result, MODEL_PATH, compress=3)
+
+
+def load_features(n_wafers: int) -> np.ndarray | None:
+    """Saved features, or None if missing or made from a different dataset."""
+    if not FEATURES_PATH.exists():
+        return None
+    features = np.load(FEATURES_PATH)["features"]
+    return features if len(features) == n_wafers else None
+
+
+def load_model(n_wafers: int) -> dict | None:
+    """Saved model and results, or None if missing, outdated, or not loadable."""
+    if not MODEL_PATH.exists():
+        return None
+    try:
+        result = joblib.load(MODEL_PATH)
+    except Exception:  # e.g. saved with an incompatible library version
+        return None
+    return result if result["n_train"] + result["n_test"] == n_wafers else None
