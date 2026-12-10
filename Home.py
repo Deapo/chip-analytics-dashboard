@@ -4,7 +4,7 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.ui import (ACCENT, defect_heatmap, get_data, page_header, representative_index,
+from src.ui import (ACCENT, card, defect_heatmap, get_data, page_header, representative_index,
                     section, style, wafer_gallery)
 from src.wafer_data import FAILURE_TYPES, sample_weights
 
@@ -28,13 +28,13 @@ fab_defect_share = np.average(is_defect, weights=w) * 100
 sample_defect_share = is_defect.mean() * 100
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Wafers analysed", f"{len(meta):,}", border=True,
+c1.metric(":material/radio_button_checked: Wafers analysed", f"{len(meta):,}", border=True,
           help="Labelled wafers kept after preprocessing.")
-c2.metric("Production lots", f"{meta['lot'].nunique():,}", border=True,
+c2.metric(":material/inventory_2: Production lots", f"{meta['lot'].nunique():,}", border=True,
           help="A lot is a batch of wafers processed together (up to 25).")
-c3.metric("Average yield (fab estimate)", f"{fab_yield:.1f}%", border=True,
+c3.metric(":material/check_circle: Fab yield (est.)", f"{fab_yield:.1f}%", border=True,
           help="Share of working dies per wafer, re-weighted to the full labelled dataset.")
-c4.metric("Wafers with a defect pattern", f"{fab_defect_share:.1f}%", border=True,
+c4.metric(":material/report: Defect wafers (est.)", f"{fab_defect_share:.1f}%", border=True,
           help=f"Fab estimate. In the sample itself it is {sample_defect_share:.1f}%, "
                "because every defect wafer was kept but only some normal ones.")
 
@@ -50,7 +50,7 @@ with st.expander("Why are these numbers re-weighted?"):
 # ---------- Overview charts ----------
 left, right = st.columns(2)
 
-with left, st.container(border=True):
+with left, card():
     section("Which defect patterns are most common?",
             "Wafers per pattern, among wafers that have a defect pattern.")
     counts = meta.loc[is_defect, "failure_type"].value_counts().sort_values()
@@ -60,13 +60,13 @@ with left, st.container(border=True):
     fig.update_xaxes(title="Wafers")
     st.plotly_chart(style(fig, height=360), width="stretch")
 
-with right, st.container(border=True):
+with right, card():
     section("Where on the wafer do defects appear?",
             "Share of wafers with a defective die at each position. Darker = more often.")
     st.plotly_chart(defect_heatmap(maps, height=360), width="stretch")
 
 # ---------- The 9 patterns ----------
-with st.container(border=True):
+with card():
     section("What do the defect patterns look like?",
             "One typical wafer per pattern. Light blue = working die, red = defective die.")
     patterns = [p for p in FAILURE_TYPES if p in set(meta["failure_type"])]
@@ -76,17 +76,17 @@ with st.container(border=True):
 # ---------- Where to go next ----------
 st.markdown("#### Explore")
 a, b, c, d = st.columns(4)
-with a, st.container(border=True):
+with a, card():
     st.page_link("pages/1_Wafer_Yield.py", label="Wafer Yield", icon="📈")
     st.caption("Filter by pattern and lot, follow yield over production, "
                "and see where defects cluster.")
-with b, st.container(border=True):
+with b, card():
     st.page_link("pages/2_AI_Classifier.py", label="AI Classifier", icon="🤖")
     st.caption("A Random Forest that recognises the 9 patterns, with its test results.")
-with c, st.container(border=True):
+with c, card():
     st.page_link("pages/3_Wafer_Diagnosis.py", label="Wafer Diagnosis", icon="🩺")
     st.caption("Diagnose one wafer: likely pattern, where to look first, "
                "and similar wafers from history.")
-with d, st.container(border=True):
+with d, card():
     st.markdown("🧩 **ASIC Report**")
     st.caption("Synthesis results of my Verilog designs. Coming next.")

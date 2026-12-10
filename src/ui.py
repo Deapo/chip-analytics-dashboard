@@ -1,5 +1,7 @@
 """Shared helpers for every dashboard page: cached data, layout pieces, charts."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -7,6 +9,8 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 from src.wafer_data import load_dataset
+
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.svg"
 
 # One accent colour for single-series charts; sequential blues for magnitudes
 ACCENT = "#257de0"
@@ -52,24 +56,117 @@ def get_similarity_index():
 
 # ---------- Layout pieces ----------
 
+CSS = """
+<style>
+/* Page background is light grey; cards are white so they stand out */
+[class*="st-key-card-"] {
+    background: #ffffff;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(15, 39, 71, 0.06);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    animation: fadeUp 0.45s ease-out both;
+}
+[class*="st-key-card-"]:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(15, 39, 71, 0.10);
+}
+
+/* Key-number cards: white, accent bar on the left, lift on hover */
+[data-testid="stMetric"] {
+    background: #ffffff;
+    border-left: 4px solid #257de0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(15, 39, 71, 0.06);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    animation: fadeUp 0.45s ease-out both;
+}
+[data-testid="stMetric"]:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(15, 39, 71, 0.10);
+}
+[data-testid="stMetricValue"] { color: #0f2747; }
+
+/* Header banner at the top of every page */
+.hero {
+    position: relative; overflow: hidden;
+    background: linear-gradient(120deg, #0f2747 0%, #1d4f91 55%, #257de0 100%);
+    border-radius: 16px; padding: 28px 32px; margin-bottom: 18px; color: #ffffff;
+    animation: fadeUp 0.45s ease-out both;
+}
+.hero h1 { color: #ffffff !important; font-size: 2.1rem; margin: 0 0 6px 0; padding: 0; }
+.hero p { color: #dbe7f7; font-size: 1.05rem; margin: 0 0 14px 0; max-width: 720px; }
+.hero .badge {
+    display: inline-block; background: rgba(255, 255, 255, 0.14); color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px;
+    padding: 3px 12px; margin: 0 6px 6px 0; font-size: 0.82rem;
+}
+.hero svg { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); opacity: 0.9; }
+
+/* Chart titles: a question with a small accent bar */
+.sec-title {
+    font-size: 1.15rem; font-weight: 600; color: #0f2747;
+    border-left: 4px solid #257de0; padding-left: 10px; margin: 4px 0 2px 0;
+}
+.sec-cap { color: #6b7280; font-size: 0.88rem; margin: 2px 0 8px 14px; }
+
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    [class*="st-key-card-"], [data-testid="stMetric"], .hero { animation: none; transition: none; }
+}
+@media (max-width: 900px) { .hero svg { display: none; } }
+</style>
+"""
+
+
+def _wafer_svg(size: int = 150) -> str:
+    """Small decorative wafer for the header: a circle of dies, a few of them red."""
+    n, cell = 13, size / 13
+    c = (n - 1) / 2
+    bad = {(2, 6), (3, 9), (5, 3), (6, 10), (8, 8), (9, 4), (10, 7), (7, 1)}
+    rects = []
+    for r in range(n):
+        for k in range(n):
+            if (r - c) ** 2 + (k - c) ** 2 <= (c + 0.2) ** 2:
+                fill = "#ff8a7a" if (r, k) in bad else "rgba(255,255,255,0.55)"
+                rects.append(f"<rect x='{k * cell + 1:.1f}' y='{r * cell + 1:.1f}' "
+                             f"width='{cell - 2:.1f}' height='{cell - 2:.1f}' rx='2' fill='{fill}'/>")
+    ring = (f"<circle cx='{size / 2}' cy='{size / 2}' r='{size / 2 + 4}' fill='none' "
+            "stroke='rgba(255,255,255,0.35)' stroke-width='1.5'/>")
+    return (f"<svg width='{size + 10}' height='{size + 10}' viewBox='-5 -5 {size + 10} {size + 10}' "
+            f"aria-hidden='true'>{ring}{''.join(rects)}</svg>")
+
+
+_cards = {"n": 0}
+
+
 def page_header(title: str, subtitle: str, source: str) -> None:
-    """Same header on every page: title, one-line purpose, data source."""
-    st.title(title)
-    st.markdown(f"<p style='font-size:1.1rem;color:#4b5563;margin-top:-0.6rem'>{subtitle}</p>",
-                unsafe_allow_html=True)
+    """Same header on every page: styles, logo, banner with title, purpose and data source."""
+    _cards["n"] = 0
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.logo(str(LOGO), size="large")
     if source == "synthetic sample":
-        st.info("Showing **synthetic sample data**. Run `scripts/prepare_data.py` "
-                "with the WM-811K file to use real wafers.", icon="ℹ️")
+        badges = ["Synthetic sample data", "Run scripts/prepare_data.py for real wafers"]
     else:
-        st.caption("Data: WM-811K wafer map dataset (Kaggle, CC0), 811,457 wafers "
-                   "from a real fab, of which 172,950 are labelled by experts.")
+        badges = ["WM-811K dataset", "811,457 wafers from a real fab", "172,950 labelled by experts"]
+    badge_html = "".join(f"<span class='badge'>{b}</span>" for b in badges)
+    st.markdown(f"<div class='hero'>{_wafer_svg()}<h1>{title}</h1><p>{subtitle}</p>"
+                f"<div>{badge_html}</div></div>", unsafe_allow_html=True)
+
+
+def card():
+    """A white card that lifts on hover. Each card gets a stable key so CSS can style it."""
+    _cards["n"] += 1
+    return st.container(border=True, key=f"card-{_cards['n']}")
 
 
 def section(question: str, caption: str | None = None) -> None:
     """Each chart answers one question; the question is its title."""
-    st.markdown(f"#### {question}")
+    st.markdown(f"<div class='sec-title'>{question}</div>", unsafe_allow_html=True)
     if caption:
-        st.caption(caption)
+        st.markdown(f"<div class='sec-cap'>{caption}</div>", unsafe_allow_html=True)
 
 
 # ---------- Charts ----------
