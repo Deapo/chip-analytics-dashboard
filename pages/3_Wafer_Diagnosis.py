@@ -7,8 +7,8 @@ import streamlit as st
 
 from src.diagnosis import GUIDANCE, LOW_CONFIDENCE, find_similar, parse_wafer_csv, to_model_input
 from src.model import extract_features
-from src.ui import (ACCENT, get_data, get_features, get_model, get_similarity_index, page_header, section,
-                    style, wafer_figure, wafer_gallery)
+from src.ui import (ACCENT, card, get_data, get_features, get_model, get_similarity_index,
+                    page_header, section, style, wafer_figure, wafer_gallery)
 from src.wafer_data import wafer_yield
 
 st.set_page_config(page_title="Wafer Diagnosis", page_icon="🩺", layout="wide")
@@ -32,7 +32,7 @@ def to_csv(grid: np.ndarray) -> bytes:
 
 
 # ---------- 1. Choose a wafer ----------
-with st.container(border=True):
+with card():
     section("1. Choose a wafer to diagnose")
     mode = st.radio("Input", ["Pick a wafer from history", "Upload a wafer map (CSV)"],
                     horizontal=True, label_visibility="collapsed")
@@ -84,7 +84,7 @@ pred, confidence = labels[order[0]], probs[order[0]]
 
 left, right = st.columns([2, 3])
 
-with left, st.container(border=True):
+with left, card():
     section("The wafer")
     st.plotly_chart(wafer_figure(grid, size=300), width="stretch")
     if row_index is not None:  # from history: use the numbers measured on the original map
@@ -95,7 +95,7 @@ with left, st.container(border=True):
     c1.metric("Dies", f"{dies:,}")
     c2.metric("Yield", f"{yld:.1f}%")
 
-with right, st.container(border=True):
+with right, card():
     section("2. Diagnosis")
     c1, c2 = st.columns(2)
     c1.metric("Predicted pattern", pred, border=True)
@@ -122,7 +122,7 @@ with right, st.container(border=True):
     st.plotly_chart(style(fig, height=170), width="stretch")
 
 # ---------- 3. Similar wafers in history ----------
-with st.container(border=True):
+with card():
     section("3. Has this happened before?",
             "The 6 wafers in history whose defects are most similarly placed (based on the "
             "same 78 features the model uses).")

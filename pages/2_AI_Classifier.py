@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.model import extract_features
-from src.ui import ACCENT, get_data, get_model, page_header, section, style, wafer_figure
+from src.ui import ACCENT, card, get_data, get_model, page_header, section, style, wafer_figure
 
 st.set_page_config(page_title="AI Classifier", page_icon="🤖", layout="wide")
 
@@ -28,7 +28,7 @@ c3.metric("Train / test wafers", f"{result['n_train']:,} / {result['n_test']:,}"
 left, right = st.columns([3, 2])
 
 # ---------- Confusion matrix (row-normalised) ----------
-with left, st.container(border=True):
+with left, card():
     section("Which patterns does the model confuse?",
             "Each row is a true pattern; numbers show where its wafers were predicted (% of the row).")
     cm = result["confusion"].astype(float)
@@ -46,7 +46,7 @@ with left, st.container(border=True):
     st.plotly_chart(style(fig, height=460), width="stretch")
 
 # ---------- F1 per class ----------
-with right, st.container(border=True):
+with right, card():
     section("Which patterns are easiest to recognise?",
             "F1 per class: 1 = perfect, 0 = never right.")
     f1 = result["per_class_f1"]
@@ -58,7 +58,7 @@ with right, st.container(border=True):
     st.plotly_chart(style(fig, height=460), width="stretch")
 
 # ---------- Try one wafer ----------
-with st.container(border=True):
+with card():
     section("Try it on a test wafer", "A wafer the model did not see while learning.")
     if "pick" not in st.session_state:
         st.session_state.pick = int(result["test_index"][0])

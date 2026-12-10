@@ -1,7 +1,10 @@
 [theme]
 base = "light"
 primaryColor = "#257de0"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f6fa"
+backgroundColor = "#f4f7fb"
+secondaryBackgroundColor = "#e9eff7"
 textColor = "#1f2937"
-metricValueFontWeight = 600
+metricValueFontWeight = 700
+
+[theme.sidebar]
+backgroundColor = "#ffffff"

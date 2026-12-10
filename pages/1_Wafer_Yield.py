@@ -4,7 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.ui import (ACCENT, ACCENT_LIGHT, defect_heatmap, get_data, page_header,
+from src.ui import (ACCENT, ACCENT_LIGHT, card, defect_heatmap, get_data, page_header,
                     section, style, wafer_gallery)
 from src.wafer_data import FAILURE_TYPES
 
@@ -49,7 +49,7 @@ else:
               f"fewer than {MIN_WAFERS_PER_LOT} wafers are skipped: one bad wafer would decide them.")
 
 # ---------- Yield over production ----------
-with st.container(border=True):
+with card():
     lots_in_view = view["lot_seq"].nunique()
     if lots_in_view > N_GROUPS:
         section("Is yield stable across production?",
@@ -88,7 +88,7 @@ with st.container(border=True):
 # ---------- Frequency vs severity ----------
 left, right = st.columns(2)
 
-with left, st.container(border=True):
+with left, card():
     section("Which patterns are most frequent?", "Number of wafers per failure type.")
     counts = view["failure_type"].value_counts().sort_values()
     fig = go.Figure(go.Bar(x=counts.values, y=counts.index, orientation="h",
@@ -97,7 +97,7 @@ with left, st.container(border=True):
     fig.update_xaxes(title="Wafers")
     st.plotly_chart(style(fig, height=360), width="stretch")
 
-with right, st.container(border=True):
+with right, card():
     section("Which patterns hurt yield most?",
             "Yield of each wafer, by pattern. Box = middle half of wafers, line = median.")
     order = view.groupby("failure_type")["yield_pct"].median().sort_values().index.tolist()
@@ -107,7 +107,7 @@ with right, st.container(border=True):
     st.plotly_chart(style(fig, height=360), width="stretch")
 
 # ---------- Where do defects cluster? ----------
-with st.container(border=True):
+with card():
     section("Where on the wafer do defects cluster?")
     chart, notes = st.columns([3, 2])
     with chart:
@@ -122,7 +122,7 @@ with st.container(border=True):
         )
 
 # ---------- Example wafers ----------
-with st.container(border=True):
+with card():
     section("What do individual wafers look like?",
             "Light blue = working die, red = defective die.")
     pattern = st.selectbox("Pattern", chosen)
