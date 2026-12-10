@@ -1,11 +1,4 @@
-"""Train the classifier, print the results, and save it for the dashboard.
-
-Saves data/processed/features.npz and models/classifier.joblib. The dashboard
-loads these instead of computing features and training on every cold start.
-Run this again (and commit both files) whenever the data or src/model.py changes.
-
-Run:  python scripts/train_model.py
-"""
+# Re-run and commit the saved files after changing the data or src/model.py
 
 import sys
 import time

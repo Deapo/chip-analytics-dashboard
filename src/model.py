@@ -1,24 +1,3 @@
-"""A simple, explainable defect-pattern classifier.
-
-Instead of feeding raw pixels to a deep network, we turn each wafer map into
-a short list of numbers (features).
-
-WHERE the defects are (78 numbers):
-  - defect density in 8x8 blocks          (64 numbers: a coarse picture)
-  - defect density in 5 rings, centre->edge  (5 numbers: Center vs Donut vs Edge-Ring)
-  - defect density in 8 angular sectors     (8 numbers: Edge-Loc, Scratch direction)
-  - overall defect ratio                    (1 number: Random, Near-full)
-
-WHAT SHAPE the defects form (5 numbers), added because the 78 numbers above
-cannot tell a thin scratch from a few scattered defects:
-  - size of the largest connected cluster of defects
-  - how elongated that cluster is (0 = round blob, 1 = straight line)
-  - number of separate clusters
-  - share of defects lying on one straight line (two versions)
-
-A Random Forest then learns which combinations mean which pattern.
-"""
-
 from pathlib import Path
 
 import joblib
@@ -28,15 +7,14 @@ from scipy import ndimage
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 
-# Saved once by scripts/train_model.py, then just loaded by the app (much faster
-# than computing features and training on every cold start of the web app).
+# Written by scripts/train_model.py, loaded by the app
 ROOT = Path(__file__).resolve().parent.parent
 FEATURES_PATH = ROOT / "data" / "processed" / "features.npz"
 MODEL_PATH = ROOT / "models" / "classifier.joblib"
 
 N_RINGS = 5
 N_SECTORS = 8
-BLOCK = 4  # 32x32 map -> 8x8 blocks
+BLOCK = 4
 
 
 def _geometry(size: int):
@@ -46,30 +24,29 @@ def _geometry(size: int):
     return np.sqrt(rx**2 + ry**2), np.arctan2(ry, rx)
 
 
-LINE_ANGLES = np.deg2rad(np.arange(0, 180, 10))  # directions tested for straight lines
-NEIGHBOURS = np.ones((3, 3))                       # diagonal neighbours count as touching
+LINE_ANGLES = np.deg2rad(np.arange(0, 180, 10))
+NEIGHBOURS = np.ones((3, 3))  # diagonal neighbours touch
 
 
 def shape_features(wafer: np.ndarray) -> list[float]:
-    """5 numbers describing the shape the defects form on one wafer."""
     defect = wafer == 2
     n_defects = defect.sum()
     n_dies = max(np.count_nonzero(wafer), 1)
     if n_defects == 0:
         return [0.0, 0.0, 0.0, 0.0, 0.0]
 
-    # 1) Group touching defective dies into clusters, look at the biggest one
+    # largest cluster of touching defects
     labels, n_clusters = ndimage.label(defect, structure=NEIGHBOURS)
     sizes = np.bincount(labels.ravel())[1:]
     ys, xs = np.nonzero(labels == np.argmax(sizes) + 1)
     if len(ys) >= 3:
-        # Spread of the cluster along its two main directions: a line has one big, one tiny
+        # a line spreads along one axis only
         small, big = np.linalg.eigvalsh(np.cov(np.vstack([xs, ys])))
         elongation = 1 - np.sqrt(max(small, 1e-9) / max(big, 1e-9))
     else:
         elongation = 0.0
 
-    # 2) Line score: try 18 directions, count defects that fall on the same 1-die-wide line
+    # most defects on one straight line, over 18 directions
     ys, xs = np.nonzero(defect)
     on_best_line = 0
     for angle in LINE_ANGLES:
@@ -80,6 +57,7 @@ def shape_features(wafer: np.ndarray) -> list[float]:
             on_best_line / n_defects, on_best_line / n_dies]
 
 
+# 83 features: 64 blocks, 5 rings, 8 sectors, overall ratio, 5 shape
 def extract_features(maps: np.ndarray) -> np.ndarray:
     n, size, _ = maps.shape
     radius, angle = _geometry(size)
@@ -87,20 +65,17 @@ def extract_features(maps: np.ndarray) -> np.ndarray:
     defect = (maps == 2).astype(np.float32)
 
     def density(mask: np.ndarray) -> np.ndarray:
-        """Share of defective dies inside `mask`, for every wafer."""
         dies = (on_wafer & mask).sum(axis=(1, 2))
         bad = (defect * mask).sum(axis=(1, 2))
         return np.divide(bad, dies, out=np.zeros(n, dtype=np.float32), where=dies > 0)
 
-    # 1) 8x8 block densities
     b = size // BLOCK
     blocks = defect.reshape(n, b, BLOCK, b, BLOCK).mean(axis=(2, 4)).reshape(n, -1)
 
-    # 2) ring densities
     edges = np.linspace(0, 1.0001, N_RINGS + 1)
     rings = [density((radius >= lo) & (radius < hi)) for lo, hi in zip(edges[:-1], edges[1:])]
 
-    # 3) sector densities, sorted so the feature does not depend on rotation
+    # sorted, so rotation does not matter
     sec_edges = np.linspace(-np.pi, np.pi + 1e-6, N_SECTORS + 1)
     sectors = np.stack(
         [density((angle >= lo) & (angle < hi)) for lo, hi in zip(sec_edges[:-1], sec_edges[1:])],
@@ -108,10 +83,8 @@ def extract_features(maps: np.ndarray) -> np.ndarray:
     )
     sectors = np.sort(sectors, axis=1)
 
-    # 4) overall defect ratio
     overall = density(np.ones((size, size), dtype=bool))
 
-    # 5) shape of the defects
     shapes = np.array([shape_features(m) for m in maps])
 
     return np.column_stack([blocks, np.stack(rings, axis=1), sectors, overall, shapes])
@@ -119,14 +92,13 @@ def extract_features(maps: np.ndarray) -> np.ndarray:
 
 def train_and_evaluate(meta: pd.DataFrame, maps: np.ndarray, seed: int = 42,
                        features: np.ndarray | None = None) -> dict:
-    """Train on the 'train' split, evaluate on the 'test' split."""
     X = extract_features(maps) if features is None else features
     y = meta["failure_type"].to_numpy()
     train = (meta["split"] == "train").to_numpy()
 
     model = RandomForestClassifier(
         n_estimators=150,
-        class_weight="balanced",  # rare patterns (Donut, Near-full) still count
+        class_weight="balanced",  # rare patterns still count
         n_jobs=-1,
         random_state=seed,
     )
@@ -148,10 +120,7 @@ def train_and_evaluate(meta: pd.DataFrame, maps: np.ndarray, seed: int = 42,
     }
 
 
-# ---------- Saved artifacts ----------
-
 def save_artifacts(features: np.ndarray, result: dict) -> None:
-    """Store the features of every wafer and the trained model with its test results."""
     FEATURES_PATH.parent.mkdir(parents=True, exist_ok=True)
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(FEATURES_PATH, features=features.astype(np.float32))
@@ -159,7 +128,6 @@ def save_artifacts(features: np.ndarray, result: dict) -> None:
 
 
 def load_features(n_wafers: int) -> np.ndarray | None:
-    """Saved features, or None if missing or made from a different dataset."""
     if not FEATURES_PATH.exists():
         return None
     features = np.load(FEATURES_PATH)["features"]
@@ -167,11 +135,10 @@ def load_features(n_wafers: int) -> np.ndarray | None:
 
 
 def load_model(n_wafers: int) -> dict | None:
-    """Saved model and results, or None if missing, outdated, or not loadable."""
     if not MODEL_PATH.exists():
         return None
     try:
         result = joblib.load(MODEL_PATH)
-    except Exception:  # e.g. saved with an incompatible library version
+    except Exception:
         return None
     return result if result["n_train"] + result["n_test"] == n_wafers else None

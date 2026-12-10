@@ -17,7 +17,6 @@ with st.spinner("Training the model (only the first time)..."):
 
 labels = result["labels"]
 
-# ---------- Headline numbers ----------
 c1, c2, c3 = st.columns(3)
 c1.metric("Test accuracy", f"{result['accuracy'] * 100:.1f}%", border=True,
           help="Share of test wafers whose pattern was predicted correctly.")
@@ -27,7 +26,6 @@ c3.metric("Train / test wafers", f"{result['n_train']:,} / {result['n_test']:,}"
 
 left, right = st.columns([3, 2])
 
-# ---------- Confusion matrix (row-normalised) ----------
 with left, card():
     section("Which patterns does the model confuse?",
             "Each row is a true pattern; numbers show where its wafers were predicted (% of the row).")
@@ -45,7 +43,6 @@ with left, card():
     fig.update_yaxes(title="True", autorange="reversed", showgrid=False)
     st.plotly_chart(style(fig, height=460), width="stretch")
 
-# ---------- F1 per class ----------
 with right, card():
     section("Which patterns are easiest to recognise?",
             "F1 per class: 1 = perfect, 0 = never right.")
@@ -57,7 +54,6 @@ with right, card():
     fig.update_xaxes(range=[0, 1], title="F1")
     st.plotly_chart(style(fig, height=460), width="stretch")
 
-# ---------- Try one wafer ----------
 with card():
     section("Try it on a test wafer", "A wafer the model did not see while learning.")
     if "pick" not in st.session_state:

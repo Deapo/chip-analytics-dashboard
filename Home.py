@@ -1,5 +1,3 @@
-"""Home page. Start the app with:  streamlit run Home.py"""
-
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
@@ -18,9 +16,7 @@ page_header(
     source,
 )
 
-# ---------- Key numbers ----------
-# The sample keeps every defect wafer but only some "none" wafers, so plain
-# averages over-count defects. Weights turn the sample back into fab-wide estimates.
+# Normal wafers were under-sampled; weights turn the sample into fab-wide estimates
 w = sample_weights(meta, source)
 is_defect = (meta["failure_type"] != "none").to_numpy()
 fab_yield = np.average(meta["yield_pct"], weights=w)
@@ -47,7 +43,6 @@ with st.expander("Why are these numbers re-weighted?"):
         "the numbers above, which brings them back to fab-wide estimates."
     )
 
-# ---------- Overview charts ----------
 left, right = st.columns(2)
 
 with left, card():
@@ -65,7 +60,6 @@ with right, card():
             "Share of wafers with a defective die at each position. Darker = more often.")
     st.plotly_chart(defect_heatmap(maps, height=360), width="stretch")
 
-# ---------- The 9 patterns ----------
 with card():
     section("What do the defect patterns look like?",
             "One typical wafer per pattern. Light blue = working die, red = defective die.")
@@ -73,7 +67,6 @@ with card():
     picks = [representative_index(meta, maps, p) for p in patterns]
     st.plotly_chart(wafer_gallery([maps[i] for i in picks], patterns, height=160), width="stretch")
 
-# ---------- Where to go next ----------
 st.markdown("#### Explore")
 a, b, c, d = st.columns(4)
 with a, card():

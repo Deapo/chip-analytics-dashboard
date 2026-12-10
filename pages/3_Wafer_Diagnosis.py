@@ -31,7 +31,6 @@ def to_csv(grid: np.ndarray) -> bytes:
     return buf.getvalue().encode()
 
 
-# ---------- 1. Choose a wafer ----------
 with card():
     section("1. Choose a wafer to diagnose")
     mode = st.radio("Input", ["Pick a wafer from history", "Upload a wafer map (CSV)"],
@@ -40,11 +39,10 @@ with card():
     grid, row_index, recorded_label = None, None, None
 
     if mode == "Pick a wafer from history":
-        # Only test wafers: the model never saw them while learning
+        # test wafers only: the model never saw them
         test_idx = result["test_index"]
         if "diag_pick" not in st.session_state:
-            # Start on a clear example: a wafer with a defect pattern that the model gets right.
-            # "Pick a random wafer" then shows the full picture, mistakes included.
+            # start on a defect wafer the model gets right
             sample = test_idx[:500]
             pred_sample = result["model"].predict(get_features()[sample])
             truth = meta["failure_type"].to_numpy()[sample]
@@ -75,7 +73,6 @@ with card():
             st.error(str(err))
             st.stop()
 
-# ---------- 2. Predict ----------
 model_input = to_model_input(grid)
 features = extract_features(model_input[None])
 probs = result["model"].predict_proba(features)[0]
@@ -87,7 +84,7 @@ left, right = st.columns([2, 3])
 with left, card():
     section("The wafer")
     st.plotly_chart(wafer_figure(grid, size=300), width="stretch")
-    if row_index is not None:  # from history: use the numbers measured on the original map
+    if row_index is not None:  # measured on the original map
         dies, yld = int(meta.iloc[row_index]["die_count"]), meta.iloc[row_index]["yield_pct"]
     else:
         dies, yld = np.count_nonzero(grid), wafer_yield(grid)
@@ -121,7 +118,6 @@ with right, card():
     fig.update_xaxes(range=[0, 100], title="Top 3 patterns, confidence (%)")
     st.plotly_chart(style(fig, height=170), width="stretch")
 
-# ---------- 3. Similar wafers in history ----------
 with card():
     section("3. Has this happened before?",
             "The 6 wafers in history whose defects are most similarly placed (based on the "

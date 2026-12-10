@@ -15,10 +15,9 @@ page_header("Wafer Yield",
             "Which lots perform worst, which patterns hurt yield most, and where defects cluster.",
             source)
 
-MIN_WAFERS_PER_LOT = 10  # lots with fewer wafers give unreliable averages
-N_GROUPS = 50            # the trend chart groups lots so 10,000+ lots stay readable
+MIN_WAFERS_PER_LOT = 10  # smaller lots give unreliable averages
+N_GROUPS = 50
 
-# ---------- Filters (sidebar) ----------
 st.sidebar.header("Filters")
 types_present = [t for t in FAILURE_TYPES if t in set(meta["failure_type"])]
 chosen = st.sidebar.multiselect("Failure type", types_present, default=types_present)
@@ -32,7 +31,6 @@ if view.empty:
     st.warning("No wafers match the filters.")
     st.stop()
 
-# ---------- KPIs ----------
 by_lot = view.groupby("lot").agg(yield_pct=("yield_pct", "mean"), wafers=("yield_pct", "size"))
 big_lots = by_lot[by_lot["wafers"] >= MIN_WAFERS_PER_LOT]
 
@@ -48,14 +46,13 @@ else:
               border=True, help=f"{worst}, {int(big_lots.loc[worst, 'wafers'])} wafers. Lots with "
               f"fewer than {MIN_WAFERS_PER_LOT} wafers are skipped: one bad wafer would decide them.")
 
-# ---------- Yield over production ----------
 with card():
     lots_in_view = view["lot_seq"].nunique()
     if lots_in_view > N_GROUPS:
         section("Is yield stable across production?",
                 f"Lots are grouped in production order into {N_GROUPS} groups with the same "
                 "number of wafers. Line = average yield, band = middle 80% of wafers.")
-        # qcut splits the lots into groups holding the same number of wafers
+        # groups with the same number of wafers each
         groups = pd.qcut(view["lot_seq"].rank(method="first"), N_GROUPS, labels=False)
         trend = view.groupby(groups).agg(
             lot_mid=("lot_seq", "median"),
@@ -85,7 +82,6 @@ with card():
     fig.update_yaxes(title="Yield (%)", range=[0, 100])
     st.plotly_chart(style(fig, height=320), width="stretch")
 
-# ---------- Frequency vs severity ----------
 left, right = st.columns(2)
 
 with left, card():
@@ -106,7 +102,6 @@ with right, card():
     fig.update_traces(marker_color=ACCENT, line_color=ACCENT, marker_size=3)
     st.plotly_chart(style(fig, height=360), width="stretch")
 
-# ---------- Where do defects cluster? ----------
 with card():
     section("Where on the wafer do defects cluster?")
     chart, notes = st.columns([3, 2])
@@ -121,7 +116,6 @@ with card():
             "**Try it:** keep only `Edge-Ring` or `Center` in the filters and compare."
         )
 
-# ---------- Example wafers ----------
 with card():
     section("What do individual wafers look like?",
             "Light blue = working die, red = defective die.")

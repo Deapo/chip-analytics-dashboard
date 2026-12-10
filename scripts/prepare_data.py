@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.wafer_data import PROCESSED_DIR, resize_map, save_dataset, wafer_yield  # noqa: E402
 
 
+# LSWMD.pkl was saved with pandas 0.19: map its old module paths to current ones
 class OldPandasUnpickler(pickle.Unpickler):
     def find_class(self, module, name):
         if module.startswith("pandas.indexes"):
@@ -24,13 +25,14 @@ class OldPandasUnpickler(pickle.Unpickler):
 def load_raw(path: Path) -> pd.DataFrame:
     try:
         return pd.read_pickle(path)
-    except Exception as first_error:  # old-format pickle: try the compatibility loader
+    except Exception as first_error:  # pickle saved by an old pandas
         print(f"pd.read_pickle failed ({first_error!r}), trying compatibility loader...")
         with open(path, "rb") as f:
             return OldPandasUnpickler(f, encoding="latin1").load()
 
 
 def first_label(value):
+    # labels look like [['Edge-Ring']], or [] when unlabelled
     arr = np.asarray(value)
     return str(arr.ravel()[0]) if arr.size > 0 else None
 
@@ -46,16 +48,14 @@ def main() -> None:
     print(f"Loaded {len(df):,} wafers. Columns: {list(df.columns)}")
 
     df["failure_type"] = df["failureType"].apply(first_label)
-    df["split"] = df["trainnTestLabel"].apply(first_label)  # sic: typo is in the dataset
+    df["split"] = df["trianTestLabel"].apply(first_label)  # sic: misspelled in the dataset
     df = df[df["failure_type"].notna()].copy()
     print(f"Labelled wafers: {len(df):,}")
 
-    # Cap the 'none' class, keep every defect wafer
     none_part = df[df["failure_type"] == "none"]
     none_part = none_part.sample(min(args.max_none, len(none_part)), random_state=42)
     df = pd.concat([none_part, df[df["failure_type"] != "none"]])
 
-    # Order lots like 'lot1', 'lot2', ... by their number
     df["lot_seq"] = df["lotName"].str.extract(r"(\d+)").astype(int)
     df = df.sort_values(["lot_seq", "waferIndex"]).reset_index(drop=True)
 
