@@ -39,7 +39,7 @@ def get_model():
 
 @st.cache_data
 def get_features():
-    """The 78 features of every wafer, computed once."""
+    """The 83 features of every wafer, computed once."""
     from src.model import extract_features
 
     _, maps, _ = get_data()

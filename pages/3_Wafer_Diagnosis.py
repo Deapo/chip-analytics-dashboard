@@ -92,8 +92,8 @@ with left, card():
     else:
         dies, yld = np.count_nonzero(grid), wafer_yield(grid)
     c1, c2 = st.columns(2)
-    c1.metric("Dies", f"{dies:,}")
-    c2.metric("Yield", f"{yld:.1f}%")
+    c1.metric("Dies", f"{dies:,}", border=True)
+    c2.metric("Yield", f"{yld:.1f}%", border=True)
 
 with right, card():
     section("2. Diagnosis")
@@ -125,7 +125,7 @@ with right, card():
 with card():
     section("3. Has this happened before?",
             "The 6 wafers in history whose defects are most similarly placed (based on the "
-            "same 78 features the model uses).")
+            "same 83 features the model uses).")
     idx, _ = find_similar(index, features, k=6, exclude=row_index)
     similar = meta.iloc[idx]
     titles = [f"{r.lot} · {r.failure_type} · {r.yield_pct:.0f}%" for r in similar.itertuples()]
